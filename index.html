@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GameTopup+ | Game Top-up Service</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #111827;
+            color: #f3f4f6;
+        }
+        
+        .game-card {
+            background: linear-gradient(145deg, #2a2d3a, #1a1c25);
+            transition: all 0.3s ease;
+        }
+        
+        .game-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .tab-active {
+            border-bottom: 3px solid #10b981;
+            color: #10b981;
+        }
+        
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #10b981;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .status-pending { background-color: #f59e0b; }
+        .status-completed { background-color: #10b981; }
+        .status-cancelled { background-color: #ef4444; }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 flex items-center justify-center z-50 bg-gray-900">
+        <div class="text-center">
+            <div class="loader mx-auto mb-4"></div>
+            <h2 class="text-xl font-bold text-white">Loading GameTopup+</h2>
+            <p class="text-gray-400">Please wait...</p>
+        </div>
+    </div>
+
+    <!-- Login Page -->
+    <div id="login-page" class="min-h-screen flex items-center justify-center px-4 hidden">
+        <div class="w-full max-w-md">
+            <div class="bg-gray-800 rounded-lg shadow-xl p-8">
+                <div class="text-center mb-8">
+                    <div class="flex justify-center mb-4">
+                        <div class="bg-violet-700 p-3 rounded-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <h1 class="text-3xl font-bold text-white">GameTopup<span class="text-violet-500">+</span></h1>
+                    <p class="text-gray-400 mt-2">Sign in to access your account</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div id="login-error" class="bg-red-900/50 text-red-200 p-3 rounded-lg text-sm hidden"></div>
+                    
+                    <div>
+                        <label class="block text-gray-300 text-sm font-medium mb-2">Email</label>
+                        <input id="login-email" type="email" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="your@email.com">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-gray-300 text-sm font-medium mb-2">Password</label>
+                        <input id="login-password" type="password" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="••••••••">
+                    </div>
+                    
+                    <button id="login-button" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-3 px-4 rounded-lg transition duration-300">
+                        Sign In
+                    </button>
+                    
+                    <div class="relative flex items-center justify-center my-4">
+                        <div class="border-t border-gray-600 flex-grow"></div>
+                        <span class="mx-4 text-sm text-gray-400">OR</span>
+                        <div class="border-t border-gray-600 flex-grow"></div>
+                    </div>
+                    
+                    <button id="google-login-button" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-medium py-3 px-4 rounded-lg transition duration-300 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24">
+                            <path fill="#EA4335" d="M5.266 9.765A7.077 7.077 0 0 1 12 4.909c1.69 0 3.218.6 4.418 1.582L19.91 3C17.782 1.145 15.055 0 12 0 7.27 0 3.198 2.698 1.24 6.65l4.026 3.115Z"/>
+                            <path fill="#34A853" d="M16.04 18.013c-1.09.703-2.474 1.078-4.04 1.078a7.077 7.077 0 0 1-6.723-4.823l-4.04 3.067A11.965 11.965 0 0 0 12 24c2.933 0 5.735-1.043 7.834-3l-3.793-2.987Z"/>
+                            <path fill="#4A90E2" d="M19.834 21c2.195-2.048 3.62-5.096 3.62-9 0-.71-.109-1.473-.272-2.182H12v4.637h6.436c-.317 1.559-1.17 2.766-2.395 3.558L19.834 21Z"/>
+                            <path fill="#FBBC05" d="M5.277 14.268A7.12 7.12 0 0 1 4.909 12c0-.782.125-1.533.357-2.235L1.24 6.65A11.934 11.934 0 0 0 0 12c0 1.92.445 3.73 1.237 5.335l4.04-3.067Z"/>
+                        </svg>
+                        Sign in with Google
+                    </button>
+                    
+                    <div class="text-center mt-4">
+                        <p class="text-sm text-gray-400">
+                            Don't have an account? 
+                            <a href="#" id="show-register" class="text-violet-400 hover:text-violet-300">Register</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Register Page -->
+    <div id="register-page" class="min-h-screen flex items-center justify-center px-4 hidden">
+        <div class="w-full max-w-md">
+            <div class="bg-gray-800 rounded-lg shadow-xl p-8">
+                <div class="text-center mb-8">
+                    <div class="flex justify-center mb-4">
+                        <div class="bg-violet-700 p-3 rounded-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <h1 class="text-3xl font-bold text-white">GameTopup<span class="text-violet-500">+</span></h1>
+                    <p class="text-gray-400 mt-2">Create your account</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div id="register-error" class="bg-red-900/50 text-red-200 p-3 rounded-lg text-sm hidden"></div>
+                    
+                    <div>
+                        <label class="block text-gray-300 text-sm font-medium mb-2">Full Name</label>
+                        <input id="register-name" type="text" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="John Doe">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-gray-300 text-sm font-medium mb-2">Email</label>
+                        <input id="register-email" type="email" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="your@email.com">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-gray-300 text-sm font-medium mb-2">Password</label>
+                        <input id="register-password" type="password" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="••••••••">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-gray-300 text-sm font-medium mb-2">Confirm Password</label>
+                        <input id="register-confirm-password" type="password" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="••••••••">
+                    </div>
+                    
+                    <button id="register-button" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-3 px-4 rounded-lg transition duration-300">
+                        Create Account
+                    </button>
+                    
+                    <div class="text-center mt-4">
+                        <p class="text-sm text-gray-400">
+                            Already have an account? 
+                            <a href="#" id="show-login" class="text-violet-400 hover:text-violet-300">Sign In</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="app-container" class="hidden">
+        <!-- Navigation -->
+        <nav class="bg-gray-900 border-b border-gray-800">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0 flex items-center">
+                            <div class="bg-violet-700 p-1 rounded-lg mr-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                            <span class="text-xl font-bold text-white">GameTopup<span class="text-violet-500">+</span></span>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="hidden md:flex items-center space-x-4">
+                            <div class="flex items-center">
+                                <div class="bg-violet-600 text-white text-xs font-bold px-2 py-1 rounded-md mr-2">
+                                    <span id="user-wallet">0</span> BDT
+                                </div>
+                                <button id="add-money-btn" class="text-xs bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded-md transition">
+                                    + Add Money
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <button id="profile-dropdown-btn" class="flex items-center space-x-2 text-gray-300 hover:text-white focus:outline-none">
+                                    <div id="user-avatar" class="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white font-bold"></div>
+                                    <span id="user-name" class="text-sm hidden md:block">User</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                                <div id="profile-dropdown" class="absolute right-0 mt-2 w-48 bg-gray-800 rounded-md shadow-lg py-1 z-10 hidden">
+                                    <a href="#" id="profile-link" class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700">Profile</a>
+                                    <a href="#" id="logout-btn" class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700">Sign out</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex md:hidden">
+                            <button id="mobile-menu-btn" class="text-gray-400 hover:text-white focus:outline-none">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Mobile menu -->
+            <div id="mobile-menu" class="md:hidden hidden bg-gray-900 pb-3 px-4">
+                <div class="flex items-center justify-between py-3 border-t border-gray-800">
+                    <div class="flex items-center">
+                        <div id="mobile-user-avatar" class="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white font-bold mr-2"></div>
+                        <span id="mobile-user-name" class="text-sm text-white">User</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="bg-violet-600 text-white text-xs font-bold px-2 py-1 rounded-md mr-2">
+                            <span id="mobile-user-wallet">0</span> BDT
+                        </div>
+                        <button id="mobile-add-money-btn" class="text-xs bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded-md transition">
+                            + Add
+                        </button>
+                    </div>
+                </div>
+                <div class="pt-2 space-y-1 border-t border-gray-800">
+                    <a href="#" id="mobile-profile-link" class="block px-3 py-2 rounded-md text-base font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Profile</a>
+                    <a href="#" id="mobile-logout-btn" class="block px-3 py-2 rounded-md text-base font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Sign out</a>
+                </div>
+            </div>
+        </nav>
+
+        <!-- User Panel -->
+        <div id="user-panel" class="hidden">
+            <!-- User Tabs -->
+            <div class="bg-gray-800 shadow">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="flex overflow-x-auto py-3">
+                        <button class="user-tab tab-active whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="games">
+                            <i class="fas fa-gamepad mr-2"></i>Games
+                        </button>
+                        <button class="user-tab whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="orders">
+                            <i class="fas fa-shopping-cart mr-2"></i>My Orders
+                        </button>
+                        <button class="user-tab whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="add-money">
+                            <i class="fas fa-wallet mr-2"></i>Add Money
+                        </button>
+                        <button class="user-tab whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="profile">
+                            <i class="fas fa-user mr-2"></i>Profile
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Content -->
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                <!-- Games Tab -->
+                <div id="games-tab" class="user-tab-content">
+                    <h2 class="text-2xl font-bold mb-6">Select a Game</h2>
+                    <div id="games-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Games will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Game Details -->
+                <div id="game-details" class="hidden">
+                    <div class="flex items-center mb-6">
+                        <button id="back-to-games" class="mr-4 bg-gray-700 hover:bg-gray-600 text-white p-2 rounded-full">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                        <div class="flex items-center">
+                            <div id="game-icon" class="w-12 h-12 rounded-lg mr-4 flex items-center justify-center text-2xl"></div>
+                            <div>
+                                <h2 id="game-title" class="text-2xl font-bold"></h2>
+                                <p class="text-gray-400">Select a package to continue</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="game-packages" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Packages will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Orders Tab -->
+                <div id="orders-tab" class="user-tab-content hidden">
+                    <h2 class="text-2xl font-bold mb-6">My Orders</h2>
+                    <div class="bg-gray-800 rounded-lg shadow overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-700">
+                                <thead class="bg-gray-700">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Date</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Game</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Package</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Price</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="orders-table-body" class="bg-gray-800 divide-y divide-gray-700">
+                                    <!-- Orders will be loaded here -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="no-orders" class="py-8 text-center text-gray-400 hidden">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-500 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                            <p>You haven't placed any orders yet.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Money Tab -->
+                <div id="add-money-tab" class="user-tab-content hidden">
+                    <h2 class="text-2xl font-bold mb-6">Add Money to Wallet</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-medium mb-4">Payment Information</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-400 mb-1">Amount (BDT)</label>
+                                    <input type="number" id="add-money-amount" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="Enter amount">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-400 mb-1">Payment Method</label>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div class="bg-gray-700 border border-gray-600 rounded-lg p-3 cursor-pointer payment-method active" data-method="bkash">
+                                            <div class="flex items-center">
+                                                <div class="w-8 h-8 bg-pink-600 rounded-full flex items-center justify-center mr-3">
+                                                    <span class="text-white font-bold text-xs">bKash</span>
+                                                </div>
+                                                <span class="text-sm font-medium">bKash</span>
+                                            </div>
+                                        </div>
+                                        <div class="bg-gray-700 border border-gray-600 rounded-lg p-3 cursor-pointer payment-method" data-method="nagad">
+                                            <div class="flex items-center">
+                                                <div class="w-8 h-8 bg-orange-600 rounded-full flex items-center justify-center mr-3">
+                                                    <span class="text-white font-bold text-xs">Nagad</span>
+                                                </div>
+                                                <span class="text-sm font-medium">Nagad</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-400 mb-1">Sender Number</label>
+                                    <input type="text" id="sender-number" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="e.g. 01XXXXXXXXX">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-400 mb-1">Transaction ID</label>
+                                    <input type="text" id="transaction-id" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="Enter transaction ID">
+                                </div>
+                                <button id="submit-add-money" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300">
+                                    Submit Request
+                                </button>
+                            </div>
+                        </div>
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-medium mb-4">Payment Instructions</h3>
+                            <div class="space-y-4 text-sm text-gray-300">
+                                <div class="bg-gray-700 p-4 rounded-lg">
+                                    <h4 class="font-medium text-violet-400 mb-2">bKash Payment</h4>
+                                    <ol class="list-decimal list-inside space-y-2">
+                                        <li>Send money to: <span class="text-white font-medium">01712345678</span></li>
+                                        <li>Use "Send Money" option from your bKash app</li>
+                                        <li>Enter the exact amount you want to add</li>
+                                        <li>Complete the payment and note the Transaction ID</li>
+                                        <li>Enter the Transaction ID and your bKash number in the form</li>
+                                    </ol>
+                                </div>
+                                <div class="bg-gray-700 p-4 rounded-lg">
+                                    <h4 class="font-medium text-orange-400 mb-2">Nagad Payment</h4>
+                                    <ol class="list-decimal list-inside space-y-2">
+                                        <li>Send money to: <span class="text-white font-medium">01712345678</span></li>
+                                        <li>Use "Send Money" option from your Nagad app</li>
+                                        <li>Enter the exact amount you want to add</li>
+                                        <li>Complete the payment and note the Transaction ID</li>
+                                        <li>Enter the Transaction ID and your Nagad number in the form</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Profile Tab -->
+                <div id="profile-tab" class="user-tab-content hidden">
+                    <h2 class="text-2xl font-bold mb-6">My Profile</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="md:col-span-1">
+                            <div class="bg-gray-800 rounded-lg p-6 text-center">
+                                <div id="profile-avatar" class="w-24 h-24 rounded-full bg-violet-600 flex items-center justify-center text-white text-3xl font-bold mx-auto mb-4"></div>
+                                <h3 id="profile-name" class="text-xl font-medium mb-1">User Name</h3>
+                                <p id="profile-email" class="text-gray-400 text-sm mb-4">user@example.com</p>
+                                <div class="bg-gray-700 rounded-lg p-3 mb-4">
+                                    <p class="text-sm text-gray-400">Wallet Balance</p>
+                                    <p class="text-xl font-bold"><span id="profile-wallet">0</span> BDT</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="md:col-span-2">
+                            <div class="bg-gray-800 rounded-lg p-6">
+                                <h3 class="text-lg font-medium mb-4">Update Profile</h3>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-400 mb-1">Full Name</label>
+                                        <input type="text" id="update-name" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-400 mb-1">Email</label>
+                                        <input type="email" id="update-email" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" disabled>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-400 mb-1">Avatar Color</label>
+                                        <div class="flex flex-wrap gap-2">
+                                            <div class="w-8 h-8 rounded-full bg-violet-600 cursor-pointer avatar-color" data-color="bg-violet-600"></div>
+                                            <div class="w-8 h-8 rounded-full bg-blue-600 cursor-pointer avatar-color" data-color="bg-blue-600"></div>
+                                            <div class="w-8 h-8 rounded-full bg-green-600 cursor-pointer avatar-color" data-color="bg-green-600"></div>
+                                            <div class="w-8 h-8 rounded-full bg-yellow-600 cursor-pointer avatar-color" data-color="bg-yellow-600"></div>
+                                            <div class="w-8 h-8 rounded-full bg-red-600 cursor-pointer avatar-color" data-color="bg-red-600"></div>
+                                        </div>
+                                    </div>
+                                    <button id="update-profile-btn" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300">
+                                        Update Profile
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-gray-800 rounded-lg p-6 mt-6">
+                                <h3 class="text-lg font-medium mb-4">Change Password</h3>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-400 mb-1">Current Password</label>
+                                        <input type="password" id="current-password" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="••••••••">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-400 mb-1">New Password</label>
+                                        <input type="password" id="new-password" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="••••••••">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-400 mb-1">Confirm New Password</label>
+                                        <input type="password" id="confirm-new-password" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="••••••••">
+                                    </div>
+                                    <button id="change-password-btn" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300">
+                                        Change Password
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Panel -->
+        <div id="admin-panel" class="hidden">
+            <!-- Admin Tabs -->
+            <div class="bg-gray-800 shadow">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="flex overflow-x-auto py-3">
+                        <button class="admin-tab tab-active whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="dashboard">
+                            <i class="fas fa-chart-line mr-2"></i>Dashboard
+                        </button>
+                        <button class="admin-tab whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="orders">
+                            <i class="fas fa-shopping-cart mr-2"></i>Orders
+                        </button>
+                        <button class="admin-tab whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="money-requests">
+                            <i class="fas fa-wallet mr-2"></i>Money Requests
+                        </button>
+                        <button class="admin-tab whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="games">
+                            <i class="fas fa-gamepad mr-2"></i>Games
+                        </button>
+                        <button class="admin-tab whitespace-nowrap px-4 py-2 text-sm font-medium" data-tab="users">
+                            <i class="fas fa-users mr-2"></i>Users
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Content -->
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                <!-- Dashboard Tab -->
+                <div id="admin-dashboard-tab" class="admin-tab-content">
+                    <h2 class="text-2xl font-bold mb-6">Admin Dashboard</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <div class="flex items-center">
+                                <div class="bg-blue-600/20 p-3 rounded-lg mr-4">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-400">Today's Orders</p>
+                                    <h3 id="today-orders" class="text-2xl font-bold">0</h3>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <div class="flex items-center">
+                                <div class="bg-green-600/20 p-3 rounded-lg mr-4">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-400">Today's Revenue</p>
+                                    <h3 id="today-revenue" class="text-2xl font-bold">0 BDT</h3>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <div class="flex items-center">
+                                <div class="bg-yellow-600/20 p-3 rounded-lg mr-4">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-400">Pending Orders</p>
+                                    <h3 id="pending-orders" class="text-2xl font-bold">0</h3>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <div class="flex items-center">
+                                <div class="bg-purple-600/20 p-3 rounded-lg mr-4">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-400">Total Users</p>
+                                    <h3 id="total-users" class="text-2xl font-bold">0</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-medium mb-4">Recent Orders</h3>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-700">
+                                    <thead class="bg-gray-700">
+                                        <tr>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">User</th>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Game</th>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Amount</th>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recent-orders-table" class="bg-gray-800 divide-y divide-gray-700">
+                                        <!-- Recent orders will be loaded here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-medium mb-4">Recent Money Requests</h3>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-700">
+                                    <thead class="bg-gray-700">
+                                        <tr>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">User</th>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Amount</th>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Method</th>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recent-money-requests-table" class="bg-gray-800 divide-y divide-gray-700">
+                                        <!-- Recent money requests will be loaded here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Other admin tabs would go here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Modal -->
+    <div id="order-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-lg max-w-md w-full mx-4">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold">Confirm Order</h3>
+                    <button id="close-order-modal" class="text-gray-400 hover:text-white">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="flex items-center">
+                        <div id="order-game-icon" class="w-12 h-12 rounded-lg mr-4 flex items-center justify-center text-2xl"></div>
+                        <div>
+                            <h4 id="order-game-name" class="font-medium"></h4>
+                            <p id="order-package-details" class="text-sm text-gray-400"></p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gray-700 p-4 rounded-lg">
+                        <div class="flex justify-between mb-2">
+                            <span class="text-gray-400">Price:</span>
+                            <span id="order-price" class="font-medium"></span>
+                        </div>
+                        <div class="flex justify-between mb-2">
+                            <span class="text-gray-400">Your Wallet:</span>
+                            <span id="order-wallet" class="font-medium"></span>
+                        </div>
+                        <div class="border-t border-gray-600 my-2 pt-2 flex justify-between">
+                            <span class="font-medium">Balance After Purchase:</span>
+                            <span id="order-balance-after" class="font-medium"></span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-1">Game ID / Username</label>
+                        <input type="text" id="game-id-input" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-white" placeholder="Enter your in-game ID">
+                    </div>
+                    
+                    <div id="insufficient-funds" class="bg-red-900/50 text-red-200 p-3 rounded-lg text-sm hidden">
+                        <div class="flex items-start">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                            </svg>
+                            <div>
+                                <p class="font-medium">Insufficient funds</p>
+                                <p class="text-xs mt-1">Please add money to your wallet to complete this purchase.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button id="place-order-btn" class="bg-violet-600 hover:bg-violet-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300">
+                        Place Order
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-3 rounded-lg shadow-lg flex items-center z-50 transform translate-y-20 opacity-0 transition-all duration-300">
+        <div id="toast-icon" class="mr-3 text-green-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        </div>
+        <div>
+            <p id="toast-message" class="font-medium">Success message here</p>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyCTSDXAnJP4iW1xTwq58ebQ02d6NubZ908",
+            authDomain: "gametopupplus.firebaseapp.com",
+            projectId: "gametopupplus",
+            storageBucket: "gametopupplus.firebaseapp.com",
+            messagingSenderId: "829981614038",
+            appId: "1:829981614038:web"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        
+        // Global variables
+        let currentUser = null;
+        let currentUserData = null;
+        let currentGame = null;
+        let currentGameData = null;
+        let selectedPackage = null;
+        let selectedGameId = null;
+        
+        // DOM Elements
+        const loadingScreen = document.getElementById('loading-screen');
+        const loginPage = document.getElementById('login-page');
+        const registerPage = document.getElementById('register-page');
+        const appContainer = document.getElementById('app-container');
+        const userPanel = document.getElementById('user-panel');
+        const adminPanel = document.getElementById('admin-panel');
+        
+        // Helper Functions
+        function showToast(message, isSuccess = true) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+            
+            toastMessage.textContent = message;
+            
+            if (isSuccess) {
+                toastIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>';
+                toastIcon.className = 'mr-3 text-green-400';
+            } else {
+                toastIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>';
+                toastIcon.className = 'mr-3 text-red-400';
+            }
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+        
+        function formatDate(timestamp) {
+            if (!timestamp) return 'N/A';
+            const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+            return date.toLocaleDateString('en-US', { 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+        
+        function getInitials(name) {
+            if (!name) return '';
+            return name.split(' ').map(n => n[0]).join('').toUpperCase();
+        }
+        
+        function updateUserUI(userData) {
+            // Update user info in navbar
+            document.getElementById('user-name').textContent = userData.name || 'User';
+            document.getElementById('mobile-user-name').textContent = userData.name || 'User';
+            document.getElementById('user-wallet').textContent = userData.wallet || 0;
+            document.getElementById('mobile-user-wallet').textContent = userData.wallet || 0;
+            
+            // Update avatar
+            const avatarColor = userData.avatarColor || 'bg-violet-600';
+            const initials = getInitials(userData.name || 'User');
+            
+            document.getElementById('user-avatar').className = `w-8 h-8 rounded-full ${avatarColor} flex items-center justify-center text-white font-bold`;
+            document.getElementById('user-avatar').textContent = initials;
+            
+            document.getElementById('mobile-user-avatar').className = `w-8 h-8 rounded-full ${avatarColor} flex items-center justify-center text-white font-bold`;
+            document.getElementById('mobile-user-avatar').textContent = initials;
+            
+            // Update profile tab
+            document.getElementById('profile-name').textContent = userData.name || 'User';
+            document.getElementById('profile-email').textContent = userData.email || '';
+            document.getElementById('profile-wallet').textContent = userData.wallet || 0;
+            
+            document.getElementById('profile-avatar').className = `w-24 h-24 rounded-full ${avatarColor} flex items-center justify-center text-white text-3xl font-bold mx-auto mb-4`;
+            document.getElementById('profile-avatar').textContent = initials;
+            
+            document.getElementById('update-name').value = userData.name || '';
+            document.getElementById('update-email').value = userData.email || '';
+        }
+        
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            // Show loading screen initially
+            loadingScreen.classList.remove('hidden');
+            
+            // Setup auth state listener
+            auth.onAuthStateChanged(async (user) => {
+                if (user) {
+                    currentUser = user;
+                    
+                    try {
+                        // Get user data from Firestore
+                        const userDoc = await db.collection('users').doc(user.uid).get();
+                        
+                        if (userDoc.exists) {
+                            currentUserData = userDoc.data();
+                        } else {
+                            // Create new user document if it doesn't exist
+                            const newUserData = {
+                                uid: user.uid,
+                                name: user.displayName || 'User',
+                                email: user.email,
+                                role: user.email === 'tahsan897@gmail.com' ? 'admin' : 'user',
+                                wallet: 0,
+                                avatarColor: 'bg-violet-600',
+                                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                            };
+                            
+                            await db.collection('users').doc(user.uid).set(newUserData);
+                            currentUserData = newUserData;
+                        }
+                        
+                        // Update UI with user data
+                        updateUserUI(currentUserData);
+                        
+                        // Show appropriate panel based on role
+                        if (currentUserData.role === 'admin') {
+                            showAdminPanel();
+                        } else {
+                            showUserPanel();
+                        }
+                        
+                        // Initialize demo data if needed
+                        await initializeDemoData();
+                        
+                    } catch (error) {
+                        console.error('Error getting user data:', error);
+                        showToast('Error loading user data. Please try again.', false);
+                    }
+                    
+                    hideLoadingScreen();
+                } else {
+                    currentUser = null;
+                    currentUserData = null;
+                    showLoginPage();
+                    hideLoadingScreen();
+                }
+            });
+            
+            // Setup event listeners
+            setupEventListeners();
+        });
+        
+        // Event Listeners
+        function setupEventListeners() {
+            // Login page
+            document.getElementById('login-button').addEventListener('click', () => {
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+                loginWithEmail(email, password);
+            });
+            
+            document.getElementById('google-login-button').addEventListener('click', () => {
+                loginWithGoogle();
+            });
+            
+            document.getElementById('show-register').addEventListener('click', (e) => {
+                e.preventDefault();
+                showRegisterPage();
+            });
+            
+            // Register page
+            document.getElementById('register-button').addEventListener('click', () => {
+                const name = document.getElementById('register-name').value;
+                const email = document.getElementById('register-email').value;
+                const password = document.getElementById('register-password').value;
+                const confirmPassword = document.getElementById('register-confirm-password').value;
+                
+                if (password !== confirmPassword) {
+                    const errorElement = document.getElementById('register-error');
+                    errorElement.textContent = 'Passwords do not match';
+                    errorElement.classList.remove('hidden');
+                    return;
+                }
+                
+                registerWithEmail(name, email, password);
+            });
+            
+            document.getElementById('show-login').addEventListener('click', (e) => {
+                e.preventDefault();
+                showLoginPage();
+            });
+            
+            // Logout
+            document.getElementById('logout-btn').addEventListener('click', (e) => {
+                e.preventDefault();
+                logout();
+            });
+            
+            document.getElementById('mobile-logout-btn').addEventListener('click', (e) => {
+                e.preventDefault();
+                logout();
+            });
+            
+            // Profile dropdown
+            document.getElementById('profile-dropdown-btn').addEventListener('click', () => {
+                document.getElementById('profile-dropdown').classList.toggle('hidden');
+            });
+            
+            // Mobile menu
+            document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                document.getElementById('mobile-menu').classList.toggle('hidden');
+            });
+            
+            // User tabs
+            document.querySelectorAll('.user-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabId = tab.getAttribute('data-tab');
+                    
+                    // Update active tab
+                    document.querySelectorAll('.user-tab').forEach(t => t.classList.remove('tab-active'));
+                    tab.classList.add('tab-active');
+                    
+                    // Show selected tab content
+                    document.querySelectorAll('.user-tab-content').forEach(content => content.classList.add('hidden'));
+                    document.getElementById(`${tabId}-tab`).classList.remove('hidden');
+                    
+                    // Hide game details if showing games tab
+                    if (tabId === 'games') {
+                        document.getElementById('game-details').classList.add('hidden');
+                        document.getElementById('games-tab').classList.remove('hidden');
+                    }
+                });
+            });
+            
+            // Admin tabs
+            document.querySelectorAll('.admin-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabId = tab.getAttribute('data-tab');
+                    
+                    // Update active tab
+                    document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('tab-active'));
+                    tab.classList.add('tab-active');
+                    
+                    // Show selected tab content
+                    document.querySelectorAll('.admin-tab-content').forEach(content => content.classList.add('hidden'));
+                    document.getElementById(`admin-${tabId}-tab`).classList.remove('hidden');
+                });
+            });
+            
+            // Back to games button
+            document.getElementById('back-to-games').addEventListener('click', () => {
+                document.getElementById('game-details').classList.add('hidden');
+                document.getElementById('games-tab').classList.remove('hidden');
+            });
+            
+            // Close order modal
+            document.getElementById('close-order-modal').addEventListener('click', () => {
+                document.getElementById('order-modal').classList.add('hidden');
+            });
+            
+            // Place order
+            document.getElementById('place-order-btn').addEventListener('click', () => {
+                placeOrder();
+            });
+            
+            // Profile link
+            document.getElementById('profile-link').addEventListener('click', (e) => {
+                e.preventDefault();
+                document.getElementById('profile-dropdown').classList.add('hidden');
+                
+                // Show profile tab
+                document.querySelectorAll('.user-tab').forEach(t => t.classList.remove('tab-active'));
+                document.querySelector('.user-tab[data-tab="profile"]').classList.add('tab-active');
+                
+                document.querySelectorAll('.user-tab-content').forEach(content => content.classList.add('hidden'));
+                document.getElementById('profile-tab').classList.remove('hidden');
+            });
+            
+            document.getElementById('mobile-profile-link').addEventListener('click', (e) => {
+                e.preventDefault();
+                document.getElementById('mobile-menu').classList.add('hidden');
+                
+                // Show profile tab
+                document.querySelectorAll('.user-tab').forEach(t => t.classList.remove('tab-active'));
+                document.querySelector('.user-tab[data-tab="profile"]').classList.add('tab-active');
+                
+                document.querySelectorAll('.user-tab-content').forEach(content => content.classList.add('hidden'));
+                document.getElementById('profile-tab').classList.remove('hidden');
+            });
+            
+            // Add money button
+            document.getElementById('add-money-btn').addEventListener('click', () => {
+                // Show add money tab
+                document.querySelectorAll('.user-tab').forEach(t => t.classList.remove('tab-active'));
+                document.querySelector('.user-tab[data-tab="add-money"]').classList.add('tab-active');
+                
+                document.querySelectorAll('.user-tab-content').forEach(content => content.classList.add('hidden'));
+                document.getElementById('add-money-tab').classList.remove('hidden');
+            });
+            
+            document.getElementById('mobile-add-money-btn').addEventListener('click', () => {
+                document.getElementById('mobile-menu').classList.add('hidden');
+                
+                // Show add money tab
+                document.querySelectorAll('.user-tab').forEach(t => t.classList.remove('tab-active'));
+                document.querySelector('.user-tab[data-tab="add-money"]').classList.add('tab-active');
+                
+                document.querySelectorAll('.user-tab-content').forEach(content => content.classList.add('hidden'));
+                document.getElementById('add-money-tab').classList.remove('hidden');
+            });
+            
+            // Update profile
+            document.getElementById('update-profile-btn').addEventListener('click', () => {
+                updateUserProfile();
+            });
+            
+            // Change password
+            document.getElementById('change-password-btn').addEventListener('click', () => {
+                changePassword();
+            });
+            
+            // Avatar color selection
+            document.querySelectorAll('.avatar-color').forEach(color => {
+                color.addEventListener('click', () => {
+                    document.querySelectorAll('.avatar-color').forEach(c => c.classList.remove('ring-2', 'ring-white'));
+                    color.classList.add('ring-2', 'ring-white');
+                    
+                    const selectedColor = color.getAttribute('data-color');
+                    document.getElementById('profile-avatar').className = `w-24 h-24 rounded-full ${selectedColor} flex items-center justify-center text-white text-3xl font-bold mx-auto mb-4`;
+                });
+            });
+            
+            // Payment method selection
+            document.querySelectorAll('.payment-method').forEach(method => {
+                method.addEventListener('click', () => {
+                    document.querySelectorAll('.payment-method').forEach(m => m.classList.remove('border-violet-500'));
+                    method.classList.add('border-violet-500');
+                });
+            });
+            
+            // Submit add money request
+            document.getElementById('submit-add-money').addEventListener('click', () => {
+                submitAddMoneyRequest();
+            });
+        }
+        
+        // Authentication Functions
+        async function loginWithEmail(email, password) {
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                // Auth state listener will handle the rest
+            } catch (error) {
+                console.error('Login error:', error);
+                const errorElement = document.getElementById('login-error');
+                errorElement.textContent = error.message;
+                errorElement.classList.remove('hidden');
+            }
+        }
+        
+        async function loginWithGoogle() {
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                await auth.signInWithPopup(provider);
+                // Auth state listener will handle the rest
+            } catch (error) {
+                console.error('Google login error:', error);
+                const errorElement = document.getElementById('login-error');
+                errorElement.textContent = error.message;
+                errorElement.classList.remove('hidden');
+            }
+        }
+        
+        async function registerWithEmail(name, email, password) {
+            try {
+                // Create user with email and password
+                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                const user = userCredential.user;
+                
+                // Update user profile
+                await user.updateProfile({
+                    displayName: name
+                });
+                
+                // Create user document in Firestore
+                await db.collection('users').doc(user.uid).set({
+                    uid: user.uid,
+                    name: name,
+                    email: email,
+                    role: email === 'tahsan897@gmail.com' ? 'admin' : 'user',
+                    wallet: 0,
+                    avatarColor: 'bg-violet-600',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                
+                // Auth state listener will handle the rest
+            } catch (error) {
+                console.error('Registration error:', error);
+                const errorElement = document.getElementById('register-error');
+                errorElement.textContent = error.message;
+                errorElement.classList.remove('hidden');
+            }
+        }
+        
+        function logout() {
+            auth.signOut().catch(error => {
+                console.error('Logout error:', error);
+                showToast('Error signing out. Please try again.', false);
+            });
+        }
+        
+        // UI Functions
+        function hideLoadingScreen() {
+            loadingScreen.classList.add('hidden');
+        }
+        
+        function showLoginPage() {
+            loginPage.classList.remove('hidden');
+            registerPage.classList.add('hidden');
+            appContainer.classList.add('hidden');
+        }
+        
+        function showRegisterPage() {
+            loginPage.classList.add('hidden');
+            registerPage.classList.remove('hidden');
+            appContainer.classList.add('hidden');
+        }
+        
+        function showUserPanel() {
+            appContainer.classList.remove('hidden');
+            loginPage.classList.add('hidden');
+            registerPage.classList.add('hidden');
+            userPanel.classList.remove('hidden');
+            adminPanel.classList.add('hidden');
+            
+            // Load games
+            loadGames();
+            
+            // Load user orders
+            loadUserOrders();
+        }
+        
+        function showAdminPanel() {
+            appContainer.classList.remove('hidden');
+            loginPage.classList.add('hidden');
+            registerPage.classList.add('hidden');
+            userPanel.classList.add('hidden');
+            adminPanel.classList.remove('hidden');
+            
+            // Load admin dashboard data
+            loadAdminDashboard();
+        }
+        
+        // User Panel Functions
+        async function loadGames() {
+            try {
+                const gamesSnapshot = await db.collection('games').get();
+                const gamesGrid = document.getElementById('games-grid');
+                
+                // Clear existing games
+                gamesGrid.innerHTML = '';
+                
+                if (gamesSnapshot.empty) {
+                    gamesGrid.innerHTML = `
+                        <div class="col-span-full text-center py-8">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-500 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
+                            <p class="text-gray-400">No games available at the moment.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                gamesSnapshot.forEach(doc => {
+                    const game = doc.data();
+                    const gameId = doc.id;
+                    
+                    const gameCard = document.createElement('div');
+                    gameCard.className = 'game-card bg-gray-800 rounded-lg p-6 cursor-pointer';
+                    gameCard.innerHTML = `
+                        <div class="flex items-center mb-4">
+                            <div class="${game.iconColor} w-12 h-12 rounded-lg flex items-center justify-center text-white text-2xl mr-4">
+                                <i class="${game.icon}"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-medium">${game.name}</h3>
+                                <p class="text-sm text-gray-400">${game.currency}</p>
+                            </div>
+                        </div>
+                        <button class="w-full bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium py-2 px-4 rounded-lg transition duration-300">
+                            View Packages
+                        </button>
+                    `;
+                    
+                    gameCard.addEventListener('click', () => {
+                        showGameDetails(gameId, game);
+                    });
+                    
+                    gamesGrid.appendChild(gameCard);
+                });
+            } catch (error) {
+                console.error('Error loading games:', error);
+                showToast('Error loading games. Please try again.', false);
+            }
+        }
+        
+        function showGameDetails(gameId, gameData) {
+            // Store current game
+            currentGame = gameId;
+            currentGameData = gameData;
+            
+            // Update game details UI
+            document.getElementById('game-title').textContent = gameData.name;
+            
+            const gameIcon = document.getElementById('game-icon');
+            gameIcon.className = `${gameData.iconColor} rounded-lg flex items-center justify-center text-white`;
+            gameIcon.innerHTML = `<i class="${gameData.icon}"></i>`;
+            
+            // Show packages
+            const packagesContainer = document.getElementById('game-packages');
+            packagesContainer.innerHTML = '';
+            
+            gameData.packages.forEach((pkg, index) => {
+                const packageCard = document.createElement('div');
+                packageCard.className = 'bg-gray-800 rounded-lg p-4 border border-gray-700 hover:border-violet-500 transition cursor-pointer';
+                packageCard.innerHTML = `
+                    <div class="flex justify-between items-center mb-3">
+                        <div class="bg-gray-700 px-2 py-1 rounded text-xs font-medium">Package ${index + 1}</div>
+                        <div class="text-violet-400 font-bold">${pkg.price} BDT</div>
+                    </div>
+                    <div class="text-lg font-medium mb-1">${pkg.amount} ${gameData.currency}</div>
+                    <button class="w-full bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium py-2 px-4 rounded-lg transition duration-300 mt-3">
+                        Purchase
+                    </button>
+                `;
+                
+                packageCard.addEventListener('click', () => {
+                    openOrderModal(gameId, gameData, pkg);
+                });
+                
+                packagesContainer.appendChild(packageCard);
+            });
+            
+            // Hide games tab and show game details
+            document.getElementById('games-tab').classList.add('hidden');
+            document.getElementById('game-details').classList.remove('hidden');
+        }
+        
+        function openOrderModal(gameId, gameData, packageData) {
+            // Store selected package
+            selectedPackage = packageData;
+            selectedGameId = gameId;
+            
+            // Update order modal UI
+            document.getElementById('order-game-name').textContent = gameData.name;
+            document.getElementById('order-package-details').textContent = `${packageData.amount} ${gameData.currency}`;
+            document.getElementById('order-price').textContent = `${packageData.price} BDT`;
+            document.getElementById('order-wallet').textContent = `${currentUserData.wallet} BDT`;
+            
+            const balanceAfter = currentUserData.wallet - packageData.price;
+            document.getElementById('order-balance-after').textContent = `${balanceAfter} BDT`;
+            
+            // Check if user has enough funds
+            if (balanceAfter < 0) {
+                document.getElementById('insufficient-funds').classList.remove('hidden');
+                document.getElementById('place-order-btn').disabled = true;
+                document.getElementById('place-order-btn').classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                document.getElementById('insufficient-funds').classList.add('hidden');
+                document.getElementById('place-order-btn').disabled = false;
+                document.getElementById('place-order-btn').classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+            
+            // Update game icon
+            const orderGameIcon = document.getElementById('order-game-icon');
+            orderGameIcon.className = `${gameData.iconColor} rounded-lg flex items-center justify-center text-white`;
+            orderGameIcon.innerHTML = `<i class="${gameData.icon}"></i>`;
+            
+            // Clear game ID input
+            document.getElementById('game-id-input').value = '';
+            
+            // Show modal
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+        
+        async function placeOrder() {
+            const gameId = document.getElementById('game-id-input').value.trim();
+            
+            if (!gameId) {
+                showToast('Please enter your game ID / username', false);
+                return;
+            }
+            
+            if (currentUserData.wallet < selectedPackage.price) {
+                showToast('Insufficient funds. Please add money to your wallet.', false);
+                return;
+            }
+            
+            try {
+                // Create order in Firestore
+                const orderData = {
+                    userId: currentUser.uid,
+                    userName: currentUserData.name,
+                    userEmail: currentUserData.email,
+                    gameId: selectedGameId,
+                    gameName: currentGameData.name,
+                    packageAmount: selectedPackage.amount,
+                    packagePrice: selectedPackage.price,
+                    currency: currentGameData.currency,
+                    gameUsername: gameId,
+                    status: 'pending',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                };
+                
+                await db.collection('orders').add(orderData);
+                
+                // Update user wallet
+                const newWallet = currentUserData.wallet - selectedPackage.price;
+                await db.collection('users').doc(currentUser.uid).update({
+                    wallet: newWallet
+                });
+                
+                // Update local user data
+                currentUserData.wallet = newWallet;
+                updateUserUI(currentUserData);
+                
+                // Close modal
+                document.getElementById('order-modal').classList.add('hidden');
+                
+                // Show success message
+                showToast('Order placed successfully!');
+                
+                // Reload user orders
+                loadUserOrders();
+            } catch (error) {
+                console.error('Error placing order:', error);
+                showToast('Error placing order. Please try again.', false);
+            }
+        }
+        
+        async function loadUserOrders() {
+            try {
+                const ordersSnapshot = await db.collection('orders')
+                    .where('userId', '==', currentUser.uid)
+                    .orderBy('createdAt', 'desc')
+                    .get();
+                
+                const ordersTableBody = document.getElementById('orders-table-body');
+                const noOrders = document.getElementById('no-orders');
+                
+                // Clear existing orders
+                ordersTableBody.innerHTML = '';
+                
+                if (ordersSnapshot.empty) {
+                    noOrders.classList.remove('hidden');
+                    return;
+                }
+                
+                noOrders.classList.add('hidden');
+                
+                ordersSnapshot.forEach(doc => {
+                    const order = doc.data();
+                    const row = document.createElement('tr');
+                    
+                    let statusClass = '';
+                    if (order.status === 'pending') statusClass = 'status-pending';
+                    if (order.status === 'completed') statusClass = 'status-completed';
+                    if (order.status === 'cancelled') statusClass = 'status-cancelled';
+                    
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            ${formatDate(order.createdAt)}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            ${order.gameName}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            ${order.packageAmount} ${order.currency}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            ${order.packagePrice} BDT
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium ${statusClass}">
+                                ${order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                            </span>
+                        </td>
+                    `;
+                    
+                    ordersTableBody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading orders:', error);
+                showToast('Error loading orders. Please try again.', false);
+            }
+        }
+        
+        async function submitAddMoneyRequest() {
+            const amount = parseInt(document.getElementById('add-money-amount').value);
+            const senderNumber = document.getElementById('sender-number').value.trim();
+            const transactionId = document.getElementById('transaction-id').value.trim();
+            
+            // Get selected payment method
+            let paymentMethod = 'bkash';
+            document.querySelectorAll('.payment-method').forEach(method => {
+                if (method.classList.contains('border-violet-500')) {
+                    paymentMethod = method.getAttribute('data-method');
+                }
+            });
+            
+            if (!amount || amount <= 0) {
+                showToast('Please enter a valid amount', false);
+                return;
+            }
+            
+            if (!senderNumber) {
+                showToast('Please enter your sender number', false);
+                return;
+            }
+            
+            if (!transactionId) {
+                showToast('Please enter the transaction ID', false);
+                return;
+            }
+            
+            try {
+                // Create add money request in Firestore
+                const requestData = {
+                    userId: currentUser.uid,
+                    userName: currentUserData.name,
+                    userEmail: currentUserData.email,
+                    amount: amount,
+                    method: paymentMethod,
+                    senderNumber: senderNumber,
+                    transactionId: transactionId,
+                    status: 'pending',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                };
+                
+                await db.collection('addMoneyRequests').add(requestData);
+                
+                // Clear form
+                document.getElementById('add-money-amount').value = '';
+                document.getElementById('sender-number').value = '';
+                document.getElementById('transaction-id').value = '';
+                
+                // Show success message
+                showToast('Add money request submitted successfully!');
+                
+            } catch (error) {
+                console.error('Error submitting add money request:', error);
+                showToast('Error submitting request. Please try again.', false);
+            }
+        }
+        
+        async function updateUserProfile() {
+            const name = document.getElementById('update-name').value.trim();
+            
+            if (!name) {
+                showToast('Please enter your name', false);
+                return;
+            }
+            
+            // Get selected avatar color
+            let avatarColor = 'bg-violet-600';
+            document.querySelectorAll('.avatar-color').forEach(color => {
+                if (color.classList.contains('ring-2')) {
+                    avatarColor = color.getAttribute('data-color');
+                }
+            });
+            
+            try {
+                // Update user document in Firestore
+                await db.collection('users').doc(currentUser.uid).update({
+                    name: name,
+                    avatarColor: avatarColor
+                });
+                
+                // Update local user data
+                currentUserData.name = name;
+                currentUserData.avatarColor = avatarColor;
+                
+                // Update UI
+                updateUserUI(currentUserData);
+                
+                // Show success message
+                showToast('Profile updated successfully!');
+                
+            } catch (error) {
+                console.error('Error updating profile:', error);
+                showToast('Error updating profile. Please try again.', false);
+            }
+        }
+        
+        async function changePassword() {
+            const currentPassword = document.getElementById('current-password').value;
+            const newPassword = document.getElementById('new-password').value;
+            const confirmNewPassword = document.getElementById('confirm-new-password').value;
+            
+            if (!currentPassword || !newPassword || !confirmNewPassword) {
+                showToast('Please fill in all password fields', false);
+                return;
+            }
+            
+            if (newPassword !== confirmNewPassword) {
+                showToast('New passwords do not match', false);
+                return;
+            }
+            
+            try {
+                // Reauthenticate user
+                const credential = firebase.auth.EmailAuthProvider.credential(
+                    currentUser.email,
+                    currentPassword
+                );
+                
+                await currentUser.reauthenticateWithCredential(credential);
+                
+                // Update password
+                await currentUser.updatePassword(newPassword);
+                
+                // Clear form
+                document.getElementById('current-password').value = '';
+                document.getElementById('new-password').value = '';
+                document.getElementById('confirm-new-password').value = '';
+                
+                // Show success message
+                showToast('Password changed successfully!');
+                
+            } catch (error) {
+                console.error('Error changing password:', error);
+                showToast('Error changing password. Please check your current password.', false);
+            }
+        }
+        
+        // Admin Functions
+        async function loadAdminDashboard() {
+            try {
+                // Get today's orders
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                
+                const todayOrders = await db.collection('orders')
+                    .where('createdAt', '>=', today)
+                    .get();
+                
+                document.getElementById('today-orders').textContent = todayOrders.size;
+                
+                // Calculate today's revenue
+                let revenue = 0;
+                todayOrders.forEach(doc => {
+                    const order = doc.data();
+                    revenue += order.packagePrice;
+                });
+                
+                document.getElementById('today-revenue').textContent = `${revenue} BDT`;
+                
+                // Get pending orders
+                const pendingOrders = await db.collection('orders')
+                    .where('status', '==', 'pending')
+                    .get();
+                
+                document.getElementById('pending-orders').textContent = pendingOrders.size;
+                
+                // Get total users
+                const users = await db.collection('users')
+                    .where('role', '==', 'user')
+                    .get();
+                
+                document.getElementById('total-users').textContent = users.size;
+                
+                // Load recent orders
+                const recentOrdersSnapshot = await db.collection('orders')
+                    .orderBy('createdAt', 'desc')
+                    .limit(5)
+                    .get();
+                
+                const recentOrdersTable = document.getElementById('recent-orders-table');
+                recentOrdersTable.innerHTML = '';
+                
+                if (!recentOrdersSnapshot.empty) {
+                    recentOrdersSnapshot.forEach(doc => {
+                        const order = doc.data();
+                        const row = document.createElement('tr');
+                        
+                        let statusClass = '';
+                        if (order.status === 'pending') statusClass = 'status-pending';
+                        if (order.status === 'completed') statusClass = 'status-completed';
+                        if (order.status === 'cancelled') statusClass = 'status-cancelled';
+                        
+                        row.innerHTML = `
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                ${order.userName}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                ${order.gameName}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                ${order.packageAmount} ${order.currency}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                <span class="px-2 py-1 rounded-full text-xs font-medium ${statusClass}">
+                                    ${order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                                </span>
+                            </td>
+                        `;
+                        
+                        recentOrdersTable.appendChild(row);
+                    });
+                } else {
+                    recentOrdersTable.innerHTML = `
+                        <tr>
+                            <td colspan="4" class="px-4 py-6 text-center text-gray-400">
+                                No recent orders
+                            </td>
+                        </tr>
+                    `;
+                }
+                
+                // Load recent money requests
+                const recentRequestsSnapshot = await db.collection('addMoneyRequests')
+                    .orderBy('createdAt', 'desc')
+                    .limit(5)
+                    .get();
+                
+                const recentRequestsTable = document.getElementById('recent-money-requests-table');
+                recentRequestsTable.innerHTML = '';
+                
+                if (!recentRequestsSnapshot.empty) {
+                    recentRequestsSnapshot.forEach(doc => {
+                        const request = doc.data();
+                        const row = document.createElement('tr');
+                        
+                        let statusClass = '';
+                        if (request.status === 'pending') statusClass = 'status-pending';
+                        if (request.status === 'approved') statusClass = 'status-completed';
+                        if (request.status === 'rejected') statusClass = 'status-cancelled';
+                        
+                        row.innerHTML = `
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                ${request.userName}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                ${request.amount} BDT
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                ${request.method.charAt(0).toUpperCase() + request.method.slice(1)}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                <span class="px-2 py-1 rounded-full text-xs font-medium ${statusClass}">
+                                    ${request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                                </span>
+                            </td>
+                        `;
+                        
+                        recentRequestsTable.appendChild(row);
+                    });
+                } else {
+                    recentRequestsTable.innerHTML = `
+                        <tr>
+                            <td colspan="4" class="px-4 py-6 text-center text-gray-400">
+                                No recent money requests
+                            </td>
+                        </tr>
+                    `;
+                }
+                
+            } catch (error) {
+                console.error('Error loading admin dashboard:', error);
+                showToast('Error loading dashboard data. Please try again.', false);
+            }
+        }
+        
+        // Initialize demo data
+        async function initializeDemoData() {
+            try {
+                // Check if games collection is empty
+                const gamesSnapshot = await db.collection('games').get();
+                
+                if (gamesSnapshot.empty) {
+                    // Add demo games
+                    const games = [
+                        {
+                            name: 'Free Fire',
+                            icon: 'fas fa-fire',
+                            iconColor: 'bg-red-600',
+                            currency: 'Diamonds',
+                            packages: [
+                                { amount: 100, price: 80 },
+                                { amount: 210, price: 160 },
+                                { amount: 530, price: 400 },
+                                { amount: 1060, price: 800 },
+                                { amount: 2180, price: 1600 }
+                            ]
+                        },
+                        {
+                            name: 'PUBG Mobile',
+                            icon: 'fas fa-ghost',
+                            iconColor: 'bg-yellow-600',
+                            currency: 'UC',
+                            packages: [
+                                { amount: 60, price: 100 },
+                                { amount: 325, price: 500 },
+                                { amount: 660, price: 1000 },
+                                { amount: 1800, price: 2500 },
+                                { amount: 3850, price: 5000 }
+                            ]
+                        },
+                        {
+                            name: 'Mobile Legends',
+                            icon: 'fas fa-bolt',
+                            iconColor: 'bg-blue-600',
+                            currency: 'Diamonds',
+                            packages: [
+                                { amount: 86, price: 100 },
+                                { amount: 172, price: 200 },
+                                { amount: 257, price: 300 },
+                                { amount: 514, price: 600 },
+                                { amount: 1412, price: 1500 }
+                            ]
+                        },
+                        {
+                            name: 'Minecraft',
+                            icon: 'fas fa-cube',
+                            iconColor: 'bg-green-600',
+                            currency: 'Coins',
+                            packages: [
+                                { amount: 1000, price: 100 },
+                                { amount: 2500, price: 250 },
+                                { amount: 5000, price: 450 },
+                                { amount: 10000, price: 800 },
+                                { amount: 25000, price: 1800 }
+                            ]
+                        },
+                        {
+                            name: 'Valorant',
+                            icon: 'fas fa-shield-alt',
+                            iconColor: 'bg-pink-600',
+                            currency: 'Points',
+                            packages: [
+                                { amount: 475, price: 400 },
+                                { amount: 1000, price: 800 },
+                                { amount: 2050, price: 1600 },
+                                { amount: 3650, price: 2800 },
+                                { amount: 5350, price: 4000 }
+                            ]
+                        },
+                        {
+                            name: 'Roblox',
+                            icon: 'fas fa-gamepad',
+                            iconColor: 'bg-purple-600',
+                            currency: 'Robux',
+                            packages: [
+                                { amount: 400, price: 350 },
+                                { amount: 800, price: 700 },
+                                { amount: 1700, price: 1400 },
+                                { amount: 4500, price: 3500 },
+                                { amount: 10000, price: 7000 }
+                            ]
+                        }
+                    ];
+                    
+                    // Add games to Firestore
+                    for (const game of games) {
+                        await db.collection('games').add(game);
+                    }
+                    
+                    console.log('Demo games added successfully');
+                }
+                
+                // If current user is admin and has 0 wallet, add some money for demo
+                if (currentUserData && currentUserData.role === 'admin' && currentUserData.wallet === 0) {
+                    await db.collection('users').doc(currentUser.uid).update({
+                        wallet: 5000
+                    });
+                    
+                    currentUserData.wallet = 5000;
+                    updateUserUI(currentUserData);
+                }
+                
+            } catch (error) {
+                console.error('Error initializing demo data:', error);
+            }
+        }
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9687912263734e9f',t:'MTc1NDA3NDcwNy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
